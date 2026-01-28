@@ -1,0 +1,22 @@
+{
+  "name": "Air Quality Monitor",
+  "short_name": "AQMonitor",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "description": "Smart Indoor Air Quality Monitor",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/128/165/165757.png",
+      "sizes": "128x128",
+      "type": "image/png"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/165/165757.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

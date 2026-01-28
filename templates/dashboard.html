@@ -1,0 +1,713 @@
+{% extends "base.html" %}
+
+{% block title %}Monitor: {{ room.name }}{% endblock %}
+
+{% block content %}
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 25px;">
+        <div>
+            <a href="{{ url_for('index') }}" style="color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 10px; display: inline-block;">
+                <i class="fa-solid fa-arrow-left"></i> Back to workspaces
+            </a>
+            <h1 style="margin: 0; font-size: 1.8rem; font-weight: 800;">{{ room.name }}</h1>
+            <span id="room-state" style="font-size: 0.85rem; font-weight: 600; text-transform: uppercase;">CHECKING...</span>
+            <span id="last-update-time" style="font-size: 0.8rem; color: var(--text-secondary); margin-left: 10px;"></span>
+        </div>
+        <button id="openSettingsBtn" style="width: auto; background: rgba(255,255,255,0.1); color: #fff; padding: 12px 20px; border-radius: 12px; margin-top: 0;">
+            <i class="fa-solid fa-gear"></i> Settings
+        </button>
+    </div>
+
+    {% if room.devices|length == 0 %}
+    <div class="card" style="text-align: center; padding: 50px;">
+        <i class="fa-solid fa-link-slash" style="font-size: 3rem; color: var(--text-secondary); margin-bottom: 15px;"></i>
+        <h2 style="margin: 0;">No Sensors Connected</h2>
+        <p style="color: var(--text-secondary);">This room has no monitoring nodes. Open settings to add a new device.</p>
+        <button onclick="document.getElementById('openSettingsBtn').click()" style="width: auto; margin-top: 20px;">CONNECT NEW SENSOR</button>
+    </div>
+    {% else %}
+    <div class="card visual-block">
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: center; margin-bottom: 30px;">
+            <div style="position: relative; display: flex; flex-direction: column; align-items: center;">
+                <div id="chart-gauge" style="margin-top: -15px;"></div>
+                <div style="color: #888; font-size: 0.8rem; font-weight: 600; text-transform: uppercase;">Air Health Score</div>
+            </div>
+
+            <div class="prediction-box" style="background: rgba(0,0,0,0.2); border-radius: 16px; padding: 25px; text-align: center;">
+                <span style="color: var(--accent-purple); font-weight: 800; letter-spacing: 1px; font-size: 0.85rem; text-transform: uppercase;">
+                    <i class="fa-solid fa-clock"></i> Ventilation Forecast
+                </span>
+                <span id="pred-timer" style="font-size: 2.5rem; font-weight: 800; color: #fff; display: block; margin: 15px 0;">-- min</span>
+                <span id="pred-desc" style="font-size: 0.9rem; color: var(--text-secondary);">calculating...</span>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 30px;">
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        Indoor CO2
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">High CO₂ (1000+ ppm) reduces cognitive function by up to 50% and causes drowsiness. Keep levels low for optimal focus.</span></span>
+                    </span>
+                    <span id="lbl-co2" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-co2">--</span> <span style="font-size: 0.9rem; color: #777;">ppm</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-co2" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        Indoor AQI
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Indoor Air Quality Index (EPA standard): 0-50 Good, 51-100 Moderate, >100 Unhealthy.</span></span>
+                    </span>
+                    <span id="lbl-iaq" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-iaq">--</span> <span style="font-size: 0.9rem; color: #777;">/ 500</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-iaq" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        PM 1.0
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Ultrafine particles (<1.0µm): Can enter the bloodstream directly. Lower is always better (ideally <12 µg/m³).</span></span>
+                    </span>
+                    <span id="lbl-pm1" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-pm1">--</span> <span style="font-size: 0.9rem; color: #777;">µg/m³</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-pm1" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        PM 2.5
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Invisible fine particles that enter the bloodstream. Major risk factor for respiratory stress. Aim for < 12 µg/m³.</span></span>
+                    </span>
+                    <span id="lbl-pm25" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-pm25">--</span> <span style="font-size: 0.9rem; color: #777;">µg/m³</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-pm25" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        PM 10
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Coarse particles (<10µm): Dust, pollen, mold. Irritates eyes, nose, and throat. Aim for <50 µg/m³.</span></span>
+                    </span>
+                    <span id="lbl-pm10" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-pm10">--</span> <span style="font-size: 0.9rem; color: #777;">µg/m³</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-pm10" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        Outdoor AQI
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">OpenWeather Scale: 1 = Good, 2 = Fair, 3 = Moderate, 4 = Poor, 5 = Very Poor. Sourced from external API.</span></span>
+                    </span>
+                    <span id="lbl-aqi" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-aqi">--</span> <span style="font-size: 0.9rem; color: #777;">/ 5</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-aqi" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        Outdoor PM 2.5
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Outdoor Fine Particles. Useful for comparison: if this is HIGHER than your indoor level, keep windows closed!</span></span>
+                    </span>
+                    <span id="lbl-ow-pm25" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-ow-pm25">--</span> <span style="font-size: 0.9rem; color: #777;">µg/m³</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-ow-pm25" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 12px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+                    <span style="font-size: 0.8rem; color: var(--text-secondary); display: flex; align-items: center;">
+                        Outdoor PM 10
+                        <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Outdoor Coarse Particles: Shows external dust, traffic pollution and pollen levels.</span></span>
+                    </span>
+                    <span id="lbl-ow-pm10" style="font-size: 0.7rem; font-weight: 800; text-transform: uppercase;"></span>
+                </div>
+                <div style="font-size: 1.5rem; font-weight: bold;"><span id="val-ow-pm10">--</span> <span style="font-size: 0.9rem; color: #777;">µg/m³</span></div>
+                <div style="height: 4px; background: rgba(255,255,255,0.05); border-radius: 2px; margin-top: 10px; overflow: hidden;"><div id="bar-ow-pm10" style="height: 100%; width: 0%; transition: 0.8s;"></div></div>
+            </div>
+        </div>
+
+        <div style="background: rgba(0,0,0,0.3); padding: 20px; border-radius: 16px; margin-bottom: 30px; border: 1px dashed var(--text-secondary);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
+                <h3 style="margin: 0; font-size: 1rem; color: var(--accent-blue);"><i class="fa-solid fa-wand-magic-sparkles"></i> Future Simulator</h3>
+                <span id="sim-time-display" style="font-weight: bold; color: #fff;">Current Time</span>
+            </div>
+
+            <input type="range" id="timeSlider" min="0" max="120" value="0" step="5" style="width: 100%; cursor: pointer;">
+
+            <div style="display: flex; justify-content: space-between; font-size: 0.8rem; color: #666; margin-top: 5px;">
+                <span>Now</span>
+                <span>+1 Hour</span>
+                <span>+2 Hours</span>
+            </div>
+        </div>
+
+        <h3 style="font-size: 0.9rem; color: #aaa; padding-bottom: 5px; margin-bottom: 5px; display: flex; align-items: center;">
+            24H CO2 TREND
+            <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Track ventilation efficiency and human occupancy over the last 24 hours.</span></span>
+        </h3>
+        <div id="chart-co2" style="height: 200px; margin-bottom: 20px;"></div>
+
+        <h3 style="font-size: 0.9rem; color: #aaa; padding-bottom: 5px; margin-bottom: 5px; display: flex; align-items: center;">
+            24H PARTICULATE MATTER (µg/m³)
+            <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">Compare your indoor air filtration effectiveness against outdoor pollution levels.</span></span>
+        </h3>
+        <div id="chart-pm" style="height: 200px; margin-bottom: 20px;"></div>
+
+        <h3 style="font-size: 0.9rem; color: #aaa; padding-bottom: 5px; margin-bottom: 5px; display: flex; align-items: center;">
+            24H AIR QUALITY INDEX
+            <span class="tooltip"><span class="tooltip-icon"><i class="fa-solid fa-question"></i></span><span class="tooltip-text">See how your indoor air quality correlates with external weather and traffic.</span></span>
+        </h3>
+        <div id="chart-aqi" style="height: 200px;"></div>
+
+    </div>
+    {% endif %}
+
+    <div id="settingsModal" class="modal">
+        <div class="modal-content" style="max-width: 900px; padding: 30px;">
+            <span class="close-modal"><i class="fa-solid fa-xmark"></i></span>
+            <h2 style="margin-top: 0; font-size: 1.4rem; color: #fff; margin-bottom: 25px;"><i class="fa-solid fa-sliders"></i> Room Settings</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(350px, 1fr)); gap: 40px; align-items: start;">
+                <div>
+                    <h3 style="font-size: 1rem; color: var(--accent-purple); margin-top: 0; margin-bottom: 15px;">Configuration</h3>
+                    <form action="{{ url_for('update_room_settings', room_id=room.id) }}" method="POST">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 15px;">
+                            <div>
+                                <label style="font-size:0.8rem; color:#aaa;">Room Volume (m³)</label>
+                                <input type="number" step="0.1" name="volume" value="{{ room.room_volume }}" required>
+                            </div>
+                            <div>
+                                <label style="font-size:0.8rem; color:#aaa;">People Count</label>
+                                <input type="number" name="people" value="{{ room.people_count }}" min="0" required>
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; margin-bottom: 15px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <label style="font-size:0.9rem; font-weight: 600; display: flex; align-items: center; gap: 10px;">
+                                    <i class="fa-solid fa-wind" style="color: var(--accent-blue);"></i> Open Windows Count
+                                </label>
+                                <span style="font-size: 0.7rem; color: #888;">Standard size (approx 1.5m²)</span>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 15px;">
+                                <input type="number" name="windows_count" value="{{ room.windows_count }}" min="0" max="10" style="margin:0; font-size: 1.1rem; font-weight: bold; color: var(--accent-blue);">
+                                <span style="font-size: 0.8rem; color: #aaa; line-height: 1.4;">
+                                    Set to <b>0</b> if all windows are closed.<br>
+                                    Set <b>2+</b> for cross-ventilation (faster clearing).
+                                </span>
+                            </div>
+                        </div>
+
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+                            <div><label style="font-size:0.8rem; color:#aaa;">CO2 Alert Threshold (ppm)</label><input type="number" name="threshold" value="{{ room.co2_threshold }}" required></div>
+                            <div><label style="font-size:0.8rem; color:#aaa;">Update Interval (seconds)</label><input type="number" name="interval" value="120" min="120" required></div>
+                        </div>
+                        <button type="submit"><i class="fa-solid fa-floppy-disk"></i> Save Changes</button>
+                    </form>
+
+                    <div style="margin-top: 25px;">
+                        <h3 style="font-size: 1rem; color: var(--color-good); margin-top: 0; margin-bottom: 10px;">Smart Features</h3>
+                        <button type="button" onclick="subscribeUserToPush()" style="background: rgba(0, 230, 118, 0.15); color: var(--color-good); border: 1px solid var(--color-good); margin-bottom: 0;">
+                            <i class="fa-solid fa-bell"></i> Enable Web Push Alerts
+                        </button>
+                    </div>
+                </div>
+
+                <div style="display: flex; flex-direction: column;">
+                    <h3 style="font-size: 1rem; color: var(--accent-blue); margin-top: 0; margin-bottom: 15px;">Provisioned Nodes ({{ room.devices|length }})</h3>
+
+                    <div style="background: rgba(0,0,0,0.3); border-radius: 12px; max-height: 200px; overflow-y: auto; margin-bottom: 15px; border: 1px solid rgba(255,255,255,0.1);">
+                        {% for dev in room.devices %}
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px 15px; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                            <div>
+                                <div style="font-weight: 600; font-size: 0.9rem;">{{ dev.serial_number }}</div>
+                                <div id="dev-status-{{ dev.id }}" style="font-size: 0.7rem; color: var(--color-moderate);"><i class="fa-solid fa-circle-notch fa-spin"></i> Waiting for Pico connection...</div>
+                            </div>
+                            <div style="display: flex; gap: 10px;">
+                                <button type="button" class="btn-outline" style="width: auto; padding: 5px 10px; margin:0;" onclick="showProvisioningQR('{{ dev.base_topic }}', '{{ dev.mqtt_server }}', {{ dev.mqtt_port }})">
+                                    <i class="fa-solid fa-qrcode"></i> Pair
+                                </button>
+                                <form action="{{ url_for('delete_device', device_id=dev.id) }}" method="POST" style="margin:0;" onsubmit="return confirm('Disconnect this sensor?');">
+                                    <button type="submit" style="width: auto; padding: 5px 10px; margin:0; background: rgba(255, 23, 68, 0.1); border: 1px solid var(--color-poor); color: var(--color-poor);">
+                                        <i class="fa-solid fa-trash"></i>
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                        {% if room.devices|length == 0 %}
+                            <p style="text-align: center; color: #666; font-size: 0.9rem; padding: 15px;">No nodes generated yet</p>
+                        {% endif %}
+                    </div>
+
+                    <form action="{{ url_for('add_device_to_room', room_id=room.id) }}" method="POST">
+                        <button type="submit" style="background: var(--accent-blue); color: #000; margin-bottom: 20px;">
+                            <i class="fa-solid fa-plus"></i> Generate Pairing Key
+                        </button>
+                    </form>
+
+                    <div id="qr-wizard" style="display: none; text-align: center; background: rgba(0,0,0,0.5); padding: 15px; border-radius: 8px;">
+                        <p style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 10px;">Scan with smartphone to provision Pico W</p>
+                        <div style="display: flex; justify-content: center;"><div id="qrcode-container" style="background: white; padding: 10px; border-radius: 8px;"></div></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+    let currentRealData = { raw: {}, weather: {} };
+    let simulationMode = false;
+
+    const LIMITS = {
+        co2: {{ room.co2_threshold }},
+        pm1: 25,
+        pm25: 35,
+        pm10: 100,
+        iaq: 150,
+        aqi: 4
+    };
+
+    const slider = document.getElementById('timeSlider');
+    const timeDisplay = document.getElementById('sim-time-display');
+    const visualCards = document.querySelectorAll('.card .grid > div, .visual-block > div:not(.prediction-box)');
+
+    function calculateHealthScore(co2, pm25, iaq) {
+        let scores = [];
+
+        if (!co2 || co2 <= 800) {
+            scores.push(100);
+        } else {
+            let penalty = (co2 - 800) / 8;
+            scores.push(Math.max(0, 100 - penalty));
+        }
+
+        if (!pm25 || pm25 <= 12) {
+            scores.push(100);
+        } else if (pm25 <= 35) {
+            let range = 35 - 12;
+            let excess = pm25 - 12;
+            let penaltyPercent = (excess / range) * 50;
+            scores.push(100 - penaltyPercent);
+        } else {
+            scores.push(40);
+        }
+
+        if (!iaq || iaq <= 50) {
+            scores.push(100);
+        } else {
+            let penalty = ((iaq - 50) / 100) * 50;
+            scores.push(Math.max(0, 100 - penalty));
+        }
+
+        return Math.round(Math.min(...scores));
+    }
+
+    if (slider) {
+        slider.addEventListener('input', function() {
+            const mins = parseInt(this.value);
+
+            if (mins === 0) {
+                simulationMode = false;
+                if(timeDisplay) {
+                    timeDisplay.innerText = "Current Realtime";
+                    timeDisplay.style.color = "#fff";
+                }
+                document.body.style.setProperty('--sim-opacity', '1');
+
+                renderAllBlocks(currentRealData.raw, currentRealData.weather);
+
+                const resetBlock = (id, defaultText) => {
+                    const lbl = document.getElementById(`lbl-${id}`);
+                    const val = document.getElementById(`val-${id}`);
+                    if(lbl) {
+                        lbl.innerHTML = defaultText;
+                        lbl.style.color = "";
+                    }
+                    if(val) val.style.color = "";
+                };
+
+                resetBlock('co2', 'Indoor CO2');
+                resetBlock('pm25', 'PM 2.5');
+                resetBlock('iaq', 'Indoor AQI');
+
+                return;
+            }
+
+            simulationMode = true;
+            if(timeDisplay) {
+                timeDisplay.innerText = `Prediction: +${mins} min`;
+                timeDisplay.style.color = "var(--accent-blue)";
+            }
+
+            document.body.style.setProperty('--sim-opacity', '0.5');
+
+            const payload = {
+                room_id: {{ room.id }},
+                minutes: mins,
+                current_co2: currentRealData.raw.co2 || 400,
+                current_pm25: currentRealData.raw.pm2_5 || 10,
+                current_iaq: currentRealData.raw.iaq || 50,
+                outdoor_pm25: currentRealData.weather.pm2_5 || 15
+            };
+
+            fetch('/api/simulate_future', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(payload)
+            })
+            .then(r => r.json())
+            .then(res => {
+                const applyMagic = (id, labelName, value, limit) => {
+                    updateBlock(id, value, limit);
+                    const lbl = document.getElementById(`lbl-${id}`);
+                    const val = document.getElementById(`val-${id}`);
+
+                    if(lbl) {
+                        lbl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles"></i> PRED. ${labelName}`;
+                        lbl.style.color = "var(--accent-blue)";
+                    }
+                    if(val) {
+                        val.style.color = "var(--accent-blue)";
+                    }
+                };
+
+                applyMagic('co2', 'CO2', res.predicted_co2, LIMITS.co2);
+                applyMagic('pm25', 'PM 2.5', res.predicted_pm25, LIMITS.pm25);
+                applyMagic('iaq', 'AQI', res.predicted_iaq, LIMITS.iaq);
+
+                if (gaugeChart) {
+                    const futScore = calculateHealthScore(res.predicted_co2, res.predicted_pm25, res.predicted_iaq);
+                    gaugeChart.updateSeries([futScore]);
+
+                    let color = "#00e676";
+                    if (futScore < 50) color = "#ff1744";
+                    else if (futScore < 80) color = "#ffc107";
+                    gaugeChart.updateOptions({ colors: [color] });
+                }
+            });
+        });
+    }
+
+    function renderAllBlocks(raw, weather) {
+        if (!raw) raw = {};
+        if (!weather) weather = {};
+
+        updateBlock('co2', raw.co2, LIMITS.co2);
+        updateBlock('iaq', raw.iaq, LIMITS.iaq);
+        updateBlock('pm1', raw.pm1_0, LIMITS.pm1);
+        updateBlock('pm25', raw.pm2_5, LIMITS.pm25);
+        updateBlock('pm10', raw.pm10, LIMITS.pm10);
+
+        updateBlock('aqi', weather.aqi, LIMITS.aqi);
+        updateBlock('ow-pm25', weather.pm2_5, LIMITS.pm25);
+        updateBlock('ow-pm10', weather.pm10, LIMITS.pm10);
+    }
+
+    function updateDashboard() {
+        if (simulationMode) return;
+
+        fetch('/api/room_data/{{ room.id }}').then(r => r.json()).then(res => {
+            const isOnline = (res.data.status === 'online');
+            const raw = res.data.raw_data || {};
+            const weather = res.data.openweather_data || {};
+            const nowTime = new Date().getTime();
+
+            if (res.devices) {
+                res.devices.forEach(dev => {
+                    const statusEl = document.getElementById(`dev-status-${dev.id}`);
+                    if (statusEl) {
+                        if (dev.status === 'online') {
+                            statusEl.innerHTML = '<i class="fa-solid fa-link"></i> Online & Paired';
+                            statusEl.style.color = 'var(--color-good)';
+                        } else {
+                            statusEl.innerHTML = '<i class="fa-solid fa-power-off"></i> Offline';
+                            statusEl.style.color = '#666';
+                        }
+                    }
+                });
+            }
+
+            currentRealData.raw = raw;
+            currentRealData.weather = weather;
+
+            const stateText = document.getElementById('room-state');
+            if (isOnline) {
+                stateText.innerText = "ONLINE - LIVE FEED";
+                stateText.style.color = "var(--color-good)";
+
+                if (raw.co2) {
+                    seriesCO2.push([nowTime, raw.co2]);
+                    if (raw.pm1_0) seriesPM1.push([nowTime, raw.pm1_0]);
+                    if (raw.pm2_5) seriesPM25.push([nowTime, raw.pm2_5]);
+                    if (raw.pm10) seriesPM10.push([nowTime, raw.pm10]);
+                    if (weather.pm10) seriesOwPM10.push([nowTime, weather.pm10]);
+                    if (raw.iaq) seriesIAQ.push([nowTime, raw.iaq]);
+                    if (weather.aqi) seriesOwAQI.push([nowTime, weather.aqi]);
+
+                    if (seriesCO2.length > 1000) seriesCO2.shift();
+
+                    if(co2Chart) co2Chart.updateSeries([
+                        { name: 'CO2 (ppm)', data: seriesCO2 }
+                    ]);
+
+                    if(pmChart) pmChart.updateSeries([
+                        { name: 'PM 1.0', data: seriesPM1 },
+                        { name: 'PM 2.5', data: seriesPM25 },
+                        { name: 'PM 10', data: seriesPM10 },
+                        { name: 'Outdoor PM 10', data: seriesOwPM10 }
+                    ]);
+
+                    if(aqiChart) aqiChart.updateSeries([
+                        { name: 'Indoor IAQ', data: seriesIAQ },
+                        { name: 'Outdoor AQI', data: seriesOwAQI }
+                    ]);
+                }
+
+            } else {
+                stateText.innerText = "OFFLINE";
+                stateText.style.color = "var(--text-secondary)";
+            }
+            document.getElementById('last-update-time').innerText = new Date().toLocaleTimeString();
+
+            renderAllBlocks(raw, weather);
+
+            if (gaugeChart) {
+                const c = raw.co2 || 400;
+                const p = raw.pm2_5 || 0;
+                const i = raw.iaq || 50;
+
+                const score = calculateHealthScore(c, p, i);
+
+                gaugeChart.updateSeries([score]);
+
+                let color = "#00e676";
+                if (score < 50) color = "#ff1744";
+                else if (score < 80) color = "#ffc107";
+
+                gaugeChart.updateOptions({ colors: [color] });
+            }
+
+            const pt = document.getElementById('pred-timer');
+            const pd = document.getElementById('pred-desc');
+            const pred = res.prediction;
+
+            if (!isOnline) {
+                pt.innerText = "--"; pd.innerText = "Sensor Offline";
+            } else if (pred) {
+                if (pred.status === "HAZARD") {
+                    pt.innerHTML = '<i class="fa-solid fa-mask-face"></i>';
+                    pt.style.color = "var(--color-poor)";
+                    pd.innerText = "Outdoor Danger. Keep Closed.";
+                } else if (pred.status === "VENTILATING") {
+                    if (pred.time === 0) {
+                         pt.innerHTML = '<i class="fa-solid fa-check"></i>';
+                         pd.innerHTML = "Reached lowest possible level";
+                    } else {
+                        pt.innerText = pred.time + " min";
+                        pt.style.color = "var(--accent-blue)";
+                        pd.innerHTML = `remaining ${pred.msg}`;
+                    }
+                } else if (pred.status === "FRESH") {
+                    pt.innerHTML = '<i class="fa-solid fa-leaf"></i>';
+                    pt.style.color = "var(--color-good)";
+                    pd.innerText = "Air is fresh. You can close windows.";
+                } else if (pred.status === "BAD") {
+                    pt.innerText = "NOW!";
+                    pt.style.color = "var(--color-poor)";
+                    pd.innerText = "CO2 Limit Exceeded!";
+                } else {
+                    pt.innerText = (pred.time > 120) ? "> 2h" : pred.time + " min";
+                    pt.style.color = (pred.time < 30) ? "var(--color-moderate)" : "#fff";
+                    pd.innerText = "until CO2 limit reached";
+                }
+            }
+        });
+    }
+
+    function updateBlock(id, value, limit) {
+        const valEl = document.getElementById(`val-${id}`);
+        const barEl = document.getElementById(`bar-${id}`);
+        const lblEl = document.getElementById(`lbl-${id}`);
+
+        if (!valEl || !barEl || !lblEl) return;
+
+        if (value === undefined || value === null) {
+            valEl.innerText = "--";
+            barEl.style.width = "0%";
+            return;
+        }
+
+        valEl.innerText = Math.round(value);
+
+        let maxScale = (id === 'aqi') ? 5 : (limit * 1.5);
+        let width = (value / maxScale) * 100;
+        barEl.style.width = Math.min(100, Math.max(5, width)) + '%';
+
+        if (id === 'pm25' || id === 'ow-pm25') {
+            if (value > 35) {
+                barEl.style.backgroundColor = 'var(--color-poor)';
+                lblEl.innerText = 'Poor'; lblEl.style.color = 'var(--color-poor)';
+            } else if (value >= 12) {
+                barEl.style.backgroundColor = 'var(--color-moderate)';
+                lblEl.innerText = 'Fair'; lblEl.style.color = 'var(--color-moderate)';
+            } else {
+                barEl.style.backgroundColor = 'var(--color-good)';
+                lblEl.innerText = 'Good'; lblEl.style.color = 'var(--color-good)';
+            }
+            return;
+        }
+
+        if (value >= limit) {
+            barEl.style.backgroundColor = 'var(--color-poor)';
+            lblEl.innerText = 'Poor'; lblEl.style.color = 'var(--color-poor)';
+        } else if (value >= limit * 0.75) {
+            barEl.style.backgroundColor = 'var(--color-moderate)';
+            lblEl.innerText = 'Fair'; lblEl.style.color = 'var(--color-moderate)';
+        } else {
+            barEl.style.backgroundColor = 'var(--color-good)';
+            lblEl.innerText = 'Good'; lblEl.style.color = 'var(--color-good)';
+        }
+    }
+
+    let gaugeChart = new ApexCharts(document.querySelector("#chart-gauge"), {
+        series: [0],
+        chart: { type: 'radialBar', height: 300, offsetY: -20 },
+        plotOptions: { radialBar: { startAngle: -90, endAngle: 90, hollow: { size: "65%" }, track: { background: "rgba(255,255,255,0.05)" }, dataLabels: { name: { show: true, fontSize: "16px", fontWeight: 600, offsetY: 30 }, value: { show: true, color: "#fff", fontSize: "48px", fontWeight: 800, offsetY: -15 } } } },
+        stroke: { lineCap: "round" },
+        labels: ['Health Score'],
+        colors: ["#00e676"]
+    });
+    if(document.querySelector("#chart-gauge")) gaugeChart.render();
+
+    const commonChartOptions = {
+        chart: { type: 'area', height: 200, background: 'transparent', toolbar: { show: false }, zoom: { enabled: false } },
+        dataLabels: { enabled: false }, stroke: { curve: 'smooth', width: 2 },
+        fill: { type: 'gradient', gradient: { opacityFrom: 0.3, opacityTo: 0.05 } },
+        xaxis: { type: 'datetime', tooltip: { enabled: false }, labels: {style: {colors: '#888'}} },
+
+        yaxis: {
+            labels: {
+                style: {colors: '#888'},
+                formatter: (value) => { return Math.round(value); }
+            }
+        },
+
+        grid: { borderColor: 'rgba(255,255,255,0.05)' }, theme: { mode: 'dark' }
+    };
+
+    let co2Chart = new ApexCharts(document.querySelector("#chart-co2"), { ...commonChartOptions, colors: ['#00E396'], series: [] });
+    let pmChart = new ApexCharts(document.querySelector("#chart-pm"), { ...commonChartOptions, colors: ['#775DD0', '#FEB019', '#FF4560', '#008FFB'], series: [] });
+    let aqiChart = new ApexCharts(document.querySelector("#chart-aqi"), { ...commonChartOptions, colors: ['#00E396', '#FF4560'], series: [] });
+
+    if(document.querySelector("#chart-co2")) { co2Chart.render(); pmChart.render(); aqiChart.render(); }
+
+
+    let seriesCO2 = [];
+    let seriesPM1 = [], seriesPM25 = [], seriesPM10 = [], seriesOwPM10 = [];
+    let seriesIAQ = [], seriesOwAQI = [];
+
+    function loadHistory() {
+        fetch('/api/room_history/{{ room.id }}').then(r => r.json()).then(data => {
+            seriesCO2 = data.co2 || [];
+            seriesPM1 = data.pm1_0 || [];
+            seriesPM25 = data.pm2_5 || [];
+            seriesPM10 = data.pm10 || [];
+            seriesOwPM10 = data.ow_pm10 || [];
+            seriesIAQ = data.iaq || [];
+            seriesOwAQI = data.aqi || [];
+
+            if(co2Chart) co2Chart.updateSeries([{ name: 'CO2 (ppm)', data: seriesCO2 }]);
+            if(pmChart) pmChart.updateSeries([
+                { name: 'PM 1.0', data: seriesPM1 },
+                { name: 'PM 2.5', data: seriesPM25 },
+                { name: 'PM 10', data: seriesPM10 },
+                { name: 'Outdoor PM 10', data: seriesOwPM10 }
+            ]);
+            if(aqiChart) aqiChart.updateSeries([
+                { name: 'Indoor IAQ', data: seriesIAQ },
+                { name: 'Outdoor AQI', data: seriesOwAQI }
+            ]);
+        });
+    }
+
+    const VAPID_PUBLIC_KEY = "BO5tGYXLqYIqIQsZLGViJa9MhSc-i_YtOPnI5lxdV6BXtiSxQ18lvFgyCXegqKdN-4qhFFIXT40vQjReNRmsKeU";
+    function urlBase64ToUint8Array(base64String) {
+        const cleanString = base64String.replace(/[^A-Za-z0-9\-_]/g, '');
+        const padding = '='.repeat((4 - cleanString.length % 4) % 4);
+        const base64 = (cleanString + padding).replace(/\-/g, '+').replace(/_/g, '/');
+        const rawData = window.atob(base64);
+        return new Uint8Array([...rawData].map(char => char.charCodeAt(0)));
+    }
+    async function subscribeUserToPush() {
+        if ('serviceWorker' in navigator && 'PushManager' in window) {
+            try {
+                await navigator.serviceWorker.register('/sw.js');
+                const registration = await navigator.serviceWorker.ready;
+                const subscription = await registration.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY)
+                });
+                const response = await fetch('/api/subscribe', {
+                    method: 'POST',
+                    body: JSON.stringify(subscription),
+                    headers: {'Content-Type': 'application/json'}
+                });
+                if (response.ok) alert("🎉 Notifications successfully enabled!");
+                else alert("⚠️ Server Error: " + response.status);
+            } catch (error) {
+                console.error("Critical Push Error:", error);
+                alert("❌ ERROR: " + error.message);
+            }
+        } else { alert("Push notifications are not supported."); }
+    }
+
+    const modal = document.getElementById("settingsModal");
+    const btn = document.getElementById("openSettingsBtn");
+    const span = document.getElementsByClassName("close-modal")[0];
+    if(btn) btn.onclick = function() { modal.style.display = "flex"; }
+    if(span) span.onclick = function() { modal.style.display = "none"; }
+    window.onclick = function(event) { if (event.target == modal) { modal.style.display = "none"; } }
+
+    function showProvisioningQR(baseTopic, mqttServer, mqttPort) {
+        document.getElementById('qr-wizard').style.display = 'block';
+        const qrContainer = document.getElementById('qrcode-container');
+        qrContainer.innerHTML = '';
+        const setupUrl = `http://192.168.4.1/setup?topic=${encodeURIComponent(baseTopic)}&server=${encodeURIComponent(mqttServer)}&port=${mqttPort}`;
+        new QRCode(qrContainer, { text: setupUrl, width: 160, height: 160, correctLevel : QRCode.CorrectLevel.M });
+    }
+
+    loadHistory();
+    setInterval(updateDashboard, 2000);
+    setInterval(loadHistory, 300000);
+    updateDashboard();
+
+</script>
+
+<style>
+    .visual-block > div:not(.prediction-box) {
+        transition: opacity 0.3s ease;
+    }
+    .visual-block > div:nth-child(n+2):not(#chart-co2) {
+        opacity: var(--sim-opacity, 1);
+    }
+</style>
+{% endblock %}

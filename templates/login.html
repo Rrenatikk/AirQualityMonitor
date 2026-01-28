@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Login - Air Quality Monitor{% endblock %}
+
+{% block content %}
+<div style="max-width: 400px; margin: 50px auto;">
+    <div class="card" style="text-align: center;">
+        <h2 style="border:none; color: var(--accent-purple);">Welcome Back</h2>
+        <p style="color: var(--text-secondary); margin-bottom: 20px;">Sign in to monitor your air quality</p>
+
+        <form action="{{ url_for('login') }}" method="POST">
+            <div style="text-align: left; margin-bottom: 15px;">
+                <label style="font-size: 0.8rem; color: #aaa;">Username</label>
+                <input type="text" name="username" required placeholder="Enter username">
+            </div>
+
+            <div style="text-align: left; margin-bottom: 20px;">
+                <label style="font-size: 0.8rem; color: #aaa;">Password</label>
+                <input type="password" name="password" required placeholder="Enter password">
+            </div>
+
+            <button type="submit">LOGIN</button>
+        </form>
+
+        <p style="margin-top: 20px; font-size: 0.9rem; color: #aaa;">
+            No account? <a href="{{ url_for('register') }}">Create one</a>
+        </p>
+    </div>
+</div>
+{% endblock %}

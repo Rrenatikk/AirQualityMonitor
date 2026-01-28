@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Kronos Enterprise Admin{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <div>
+        <h1 style="margin:0; font-size: 1.8rem; font-weight: 800; color: var(--accent-blue);">System Control Center</h1>
+        <p style="color: var(--text-secondary); margin-top: 5px;">Enterprise Management & Audit Logs</p>
+    </div>
+    <div style="display: flex; align-items: center; gap: 10px; background: rgba(0, 230, 118, 0.1); padding: 8px 15px; border-radius: 20px; border: 1px solid var(--color-good);">
+        <span class="status-dot" style="height: 10px; width: 10px; background-color: var(--color-good); border-radius: 50%; box-shadow: 0 0 10px var(--color-good);"></span>
+        <span style="color: var(--color-good); font-weight: 800; font-size: 0.8rem; text-transform: uppercase;">Broker: {{ stats.mqtt_status }}</span>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 30px;">
+    <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 20px;">
+        <i class="fa-solid fa-users" style="font-size: 2.5rem; color: var(--accent-blue); opacity: 0.8;"></i>
+        <div>
+            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1;">{{ users|length }}</div>
+            <div style="font-size: 0.8rem; color: #888; text-transform: uppercase;">Total Clients</div>
+        </div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 20px;">
+        <i class="fa-solid fa-layer-group" style="font-size: 2.5rem; color: var(--accent-purple); opacity: 0.8;"></i>
+        <div>
+            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1;">{{ total_rooms }}</div>
+            <div style="font-size: 0.8rem; color: #888; text-transform: uppercase;">Monitored Zones</div>
+        </div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 20px;">
+        <i class="fa-solid fa-microchip" style="font-size: 2.5rem; color: var(--color-moderate); opacity: 0.8;"></i>
+        <div>
+            <div style="font-size: 1.8rem; font-weight: 800; line-height: 1;">{{ total_devices }}</div>
+            <div style="font-size: 0.8rem; color: #888; text-transform: uppercase;">Active Nodes</div>
+        </div>
+    </div>
+    <div class="card" style="padding: 20px; display: flex; align-items: center; gap: 20px;">
+        <i class="fa-solid fa-database" style="font-size: 2.5rem; color: var(--color-good); opacity: 0.8;"></i>
+        <div>
+            <div id="stat-measurements" style="font-size: 1.8rem; font-weight: 800; line-height: 1;">{{ stats.total_measurements }}</div>
+            <div style="font-size: 0.8rem; color: #888; text-transform: uppercase;">Total DB Records</div>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px;">
+
+    <div class="card" style="align-self: start;">
+        <h3 style="margin-top: 0; margin-bottom: 20px; color: #fff; display: flex; align-items: center; gap: 10px;">
+            <i class="fa-solid fa-address-book" style="color: var(--accent-blue);"></i> Client Directory
+        </h3>
+        <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.9rem;">
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); color: var(--text-secondary);">
+                <th style="padding: 10px;">Username</th>
+                <th style="padding: 10px; text-align: center;">Zones</th>
+                <th style="padding: 10px; text-align: center;">Nodes</th>
+                <th style="padding: 10px; text-align: right;">Role</th>
+            </tr>
+            {% for u in users %}
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <td style="padding: 15px; font-weight: 800;">{{ u.username }}</td>
+                <td style="padding: 15px; text-align: center; color: #aaa;">{{ u.rooms|length }}</td>
+                <td style="padding: 15px; text-align: center; color: #aaa;">
+                    {% set ns = namespace(count=0) %}
+                    {% for r in u.rooms %}{% set ns.count = ns.count + r.devices|length %}{% endfor %}
+                    {{ ns.count }}
+                </td>
+                <td style="padding: 15px; text-align: right;">
+                    {% if u.is_admin %} <span style="background: rgba(255, 23, 68, 0.1); color: var(--color-poor); padding: 5px 10px; border-radius: 4px; font-weight: bold; font-size: 0.75rem;">ADMIN</span> {% else %} <span style="background: rgba(0, 230, 118, 0.1); color: var(--color-good); padding: 5px 10px; border-radius: 4px; font-weight: bold; font-size: 0.75rem;">CLIENT</span> {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </table>
+    </div>
+
+    <div class="card" style="align-self: start;">
+        <h3 style="margin-top: 0; margin-bottom: 20px; color: #fff; display: flex; justify-content: space-between; align-items: center;">
+            <span style="display: flex; align-items: center; gap: 10px;"><i class="fa-solid fa-terminal" style="color: var(--color-moderate);"></i> System Audit Log</span>
+            <span style="font-size: 0.7rem; background: rgba(255,255,255,0.1); padding: 3px 8px; border-radius: 12px; font-weight: normal; display: flex; align-items: center; gap: 5px;">
+                <i class="fa-solid fa-circle fa-fade" style="color: var(--color-good); font-size: 0.5rem;"></i> Live Feed
+            </span>
+        </h3>
+
+        <div id="audit-log-container" style="background: rgba(0,0,0,0.4); border-radius: 12px; padding: 15px; font-family: monospace; max-height: 350px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.05);">
+            {% for log in logs %}
+            <div style="display: flex; gap: 10px; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.4;">
+                <span style="color: #666; min-width: 60px;">[{{ log.time }}]</span>
+                <span style="color: var(--accent-purple); min-width: 50px; font-weight: bold;">[SYS]</span>
+                <span style="color: #ccc;">{{ log.msg }}</span>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function fetchLiveLogs() {
+        fetch('/api/admin_logs').then(r => r.json()).then(logs => {
+            const container = document.getElementById('audit-log-container');
+            container.innerHTML = '';
+
+            logs.forEach(log => {
+                const logEntry = document.createElement('div');
+                logEntry.style.cssText = "display: flex; gap: 10px; margin-bottom: 12px; font-size: 0.85rem; line-height: 1.4;";
+
+                let typeColor, typeLabel, msgColor;
+                if (log.type === 'SYSTEM') { typeColor = 'var(--accent-purple)'; typeLabel = '[SYS]'; msgColor = '#ccc'; }
+                else if (log.type === 'ALERT') { typeColor = 'var(--color-poor)'; typeLabel = '[WARN]'; msgColor = 'var(--color-poor)'; }
+                else { typeColor = 'var(--color-good)'; typeLabel = '[DATA]'; msgColor = '#aaa'; }
+
+                logEntry.innerHTML = `
+                    <span style="color: #666; min-width: 60px;">[${log.time}]</span>
+                    <span style="color: ${typeColor}; min-width: 50px; font-weight: bold;">${typeLabel}</span>
+                    <span style="color: ${msgColor};">${log.msg}</span>
+                `;
+                container.appendChild(logEntry);
+            });
+        });
+    }
+
+
+    setInterval(fetchLiveLogs, 3000);
+    fetchLiveLogs();
+</script>
+{% endblock %}

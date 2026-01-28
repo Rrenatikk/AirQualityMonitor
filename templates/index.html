@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Workspaces - Kronos Air{% endblock %}
+
+{% block content %}
+<div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 20px;">
+    <div>
+        <h1 style="margin:0; font-size: 1.8rem; font-weight: 800;">Your Workspaces</h1>
+        <p style="color: var(--text-secondary); margin-top: 5px;">  Air Quality Overview</p>
+    </div>
+</div>
+
+<div style="background: rgba(41, 182, 246, 0.1); border-left: 4px solid var(--accent-blue); padding: 15px 20px; border-radius: 8px; margin-bottom: 30px; display: flex; align-items: center; gap: 15px;">
+    <i class="fa-solid fa-circle-info" style="color: var(--accent-blue); font-size: 1.5rem;"></i>
+    <div>
+        <strong style="color: #fff; font-size: 0.9rem;">Did you know?</strong>
+        <span style="color: #aaa; font-size: 0.85rem;">Maintaining CO₂ below 1000 ppm can improve cognitive decision-making by up to 60%.</span>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+
+    <div class="card" style="border: 2px dashed rgba(255,255,255,0.2); background: rgba(0,0,0,0.2); display:flex; flex-direction:column; justify-content:center; align-items:center; min-height: 220px; transition: 0.3s;" id="add-zone-card">
+        <div id="add-trigger" onclick="toggleAddForm()" style="cursor: pointer; text-align: center; color: var(--text-secondary); font-weight: bold; transition: 0.3s;">
+            <div style="font-size: 3rem; color: var(--accent-purple); margin-bottom: 10px; transition: transform 0.3s;" id="plus-icon">
+                <i class="fa-solid fa-circle-plus"></i>
+            </div>
+            <span id="add-text">PROVISION NEW ZONE</span>
+        </div>
+
+        <form id="add-form" action="{{ url_for('add_room') }}" method="POST" style="width: 100%; display: none; margin-top: 15px; animation: modalFadeIn 0.3s ease;">
+            <label style="font-size: 0.8rem; color: #aaa; margin-bottom: 5px; display: block;">Zone / Room Name</label>
+            <input type="text" name="name" placeholder="e.g. Auditorium A, Lab 3" required>
+            <button type="submit" style="margin-top: 15px;"><i class="fa-solid fa-check"></i> CONFIRM</button>
+        </form>
+    </div>
+
+    {% for room in rooms %}
+    <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; min-height: 220px;">
+        <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom: 15px;">
+            <div>
+                <h3 style="margin:0; font-size: 1.3rem;">{{ room.name }}</h3>
+                <span style="font-size: 0.8rem; color: #888;">{{ room.devices|length }} Sensor Node(s)</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="status-text-{{ room.id }}" style="font-size: 0.7rem; font-weight: 800; letter-spacing: 0.5px; color: var(--text-secondary);">OFFLINE</span>
+                <span class="status-dot" id="dot-room-{{ room.id }}" style="height:12px; width:12px; background-color:var(--text-secondary); border-radius:50%; box-shadow: 0 0 5px rgba(255,255,255,0.1);"></span>
+            </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px;">
+            <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; display: flex; flex-direction: column;">
+                <div style="font-size: 0.7rem; color: #888; text-transform: uppercase;">Avg CO2</div>
+                <div style="font-size: 1.2rem; font-weight: 800; color: #fff;" id="preview-co2-{{ room.id }}">-- <span style="font-size: 0.7rem; color: #666;">ppm</span></div>
+                <div id="co2-verdict-{{ room.id }}" style="font-size: 0.75rem; font-weight: 600; margin-top: auto; padding-top: 5px;"></div>
+            </div>
+            <div style="background: rgba(255,255,255,0.05); padding: 10px; border-radius: 8px; display: flex; flex-direction: column;">
+                <div style="font-size: 0.7rem; color: #888; text-transform: uppercase;">Max PM 2.5</div>
+                <div style="font-size: 1.2rem; font-weight: 800; color: #fff;" id="preview-pm-{{ room.id }}">-- <span style="font-size: 0.7rem; color: #666;">µg/m³</span></div>
+                <div id="pm-verdict-{{ room.id }}" style="font-size: 0.75rem; font-weight: 600; margin-top: auto; padding-top: 5px;"></div>
+            </div>
+        </div>
+
+        <a href="{{ url_for('view_room', room_id=room.id) }}" style="margin-top: auto;">
+            <button class="btn-outline" style="font-size: 0.85rem;"><i class="fa-solid fa-chart-pie"></i> ENTER DASHBOARD</button>
+        </a>
+    </div>
+    {% endfor %}
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    let formOpen = false;
+    function toggleAddForm() {
+        const icon = document.getElementById('plus-icon');
+        const text = document.getElementById('add-text');
+        const form = document.getElementById('add-form');
+
+        formOpen = !formOpen;
+        if (formOpen) {
+            icon.innerHTML = '<i class="fa-solid fa-circle-xmark"></i>';
+            icon.style.color = 'var(--color-poor)'; icon.style.transform = 'rotate(90deg)';
+            text.innerText = "CANCEL"; form.style.display = 'block';
+        } else {
+            icon.innerHTML = '<i class="fa-solid fa-circle-plus"></i>';
+            icon.style.color = 'var(--accent-purple)'; icon.style.transform = 'rotate(0deg)';
+            text.innerText = "PROVISION NEW ZONE"; form.style.display = 'none';
+        }
+    }
+
+    function updatePreviews() {
+        {% for room in rooms %}
+        fetch('/api/room_data/{{ room.id }}').then(r => r.json()).then(res => {
+            const data = res.data.raw_data || {};
+            const isOnline = (res.data.status === 'online');
+
+            const dot = document.getElementById('dot-room-{{ room.id }}');
+            const statusText = document.getElementById('status-text-{{ room.id }}');
+            const co2El = document.getElementById('preview-co2-{{ room.id }}');
+            const co2Verdict = document.getElementById('co2-verdict-{{ room.id }}');
+            const pmEl = document.getElementById('preview-pm-{{ room.id }}');
+            const pmVerdict = document.getElementById('pm-verdict-{{ room.id }}');
+
+            if(isOnline) {
+                statusText.innerText = "ACTIVE"; statusText.style.color = "var(--color-good)";
+                dot.style.backgroundColor = 'var(--color-good)'; dot.style.boxShadow = '0 0 10px var(--color-good)';
+            } else {
+                statusText.innerText = "OFFLINE"; statusText.style.color = "var(--text-secondary)";
+                dot.style.backgroundColor = 'var(--text-secondary)'; dot.style.boxShadow = 'none';
+                co2Verdict.innerText = "No Data"; co2Verdict.style.color = "var(--text-secondary)";
+                pmVerdict.innerText = "No Data"; pmVerdict.style.color = "var(--text-secondary)";
+            }
+
+            if (isOnline && data.co2 !== undefined) {
+                const limit = res.config.threshold || 1000;
+                co2El.innerHTML = `${Math.round(data.co2)} <span style="font-size: 0.7rem; color: #666;">ppm</span>`;
+
+                if (data.co2 >= limit) {
+                    co2El.style.color = 'var(--color-poor)';
+                    co2Verdict.innerText = "Poor Airflow"; co2Verdict.style.color = 'var(--color-poor)';
+                } else if (data.co2 >= limit * 0.8) {
+                    co2El.style.color = 'var(--color-moderate)';
+                    co2Verdict.innerText = "Fair Airflow"; co2Verdict.style.color = 'var(--color-moderate)';
+                } else {
+                    co2El.style.color = '#fff';
+                    co2Verdict.innerText = "Optimal Focus"; co2Verdict.style.color = 'var(--color-good)';
+                }
+            }
+
+            if (isOnline && data.pm2_5 !== undefined) {
+                pmEl.innerHTML = `${Math.round(data.pm2_5)} <span style="font-size: 0.7rem; color: #666;">µg/m³</span>`;
+
+                if (data.pm2_5 > 35) {
+                    pmEl.style.color = 'var(--color-poor)';
+                    pmVerdict.innerText = "Hazardous"; pmVerdict.style.color = 'var(--color-poor)';
+                } else if (data.pm2_5 > 12) {
+                    pmEl.style.color = 'var(--color-moderate)';
+                    pmVerdict.innerText = "Moderate Dust"; pmVerdict.style.color = 'var(--color-moderate)';
+                } else {
+                    pmEl.style.color = '#fff';
+                    pmVerdict.innerText = "Healthy Air"; pmVerdict.style.color = 'var(--color-good)';
+                }
+            }
+        });
+        {% endfor %}
+    }
+
+    updatePreviews(); setInterval(updatePreviews, 5000);
+</script>
+{% endblock %}
